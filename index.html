@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sheep Game Admin</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Left Sidebar Navigation -->
+        <aside class="sidebar-nav" id="sidebarNav">
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-text">Dashboard</span>
+                </a>
+                <a href="#" class="nav-item" data-page="score">
+                    <span class="nav-icon">🎯</span>
+                    <span class="nav-text">Score Question</span>
+                </a>
+                <a href="#" class="nav-item" data-page="results">
+                    <span class="nav-icon">🏆</span>
+                    <span class="nav-text">Results & Ranking</span>
+                </a>
+                <a href="#" class="nav-item" data-page="integrations">
+                    <span class="nav-icon">⚡</span>
+                    <span class="nav-text">Integrations</span>
+                </a>
+                <a href="#" class="nav-item" data-page="settings">
+                    <span class="nav-icon">⚙️</span>
+                    <span class="nav-text">Settings</span>
+                </a>
+            </nav>
+            <div class="nav-footer">
+                <a href="#" class="nav-item-small">⚙️ Settings</a>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="main-wrapper">
+            <!-- Header -->
+            <header class="top-header">
+                <div class="header-content">
+                    <h1 class="page-title" id="pageTitle">Dashboard Overview</h1>
+                    <div class="header-actions">
+                        <div class="profile-avatar">
+                            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%23667eea'/%3E%3Ccircle cx='50' cy='40' r='15' fill='white'/%3E%3Cpath d='M30 75 Q30 60 50 60 Q70 60 70 75' fill='white'/%3E%3C/svg%3E" alt="Profile">
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Page -->
+            <div class="page-content" id="dashboardPage">
+                <!-- Stat Cards -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">👥</div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="totalMembers">0</div>
+                            <div class="stat-label">Total Members</div>
+                            <div class="stat-description">Across all games</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">❓</div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="questionsPlayed">0</div>
+                            <div class="stat-label">Questions Played</div>
+                            <div class="stat-description" id="lastUpdated">Last updated just now</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📅</div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="lastSync">Never</div>
+                            <div class="stat-label">Google Sheets Sync</div>
+                            <div class="stat-description">Last successful sync</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Question Entries -->
+                <div class="section-card">
+                    <div class="section-header">
+                        <h2>Recent Question Entries</h2>
+                        <a href="#" class="view-all-link">View All</a>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Question ID</th>
+                                    <th>Title</th>
+                                    <th>Created</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentQuestionsTable">
+                                <tr>
+                                    <td colspan="4" class="empty-state">No questions yet. Score your first question to get started.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="section-card">
+                    <h2>Quick Actions</h2>
+                    <div class="actions-grid">
+                        <div class="action-card">
+                            <div class="action-icon">✏️</div>
+                            <h3>New Question</h3>
+                            <p>Start a new game round by creating a new question entry.</p>
+                            <button class="btn-action" onclick="showPage('score')">Create New Question</button>
+                        </div>
+                        <div class="action-card">
+                            <div class="action-icon">📥</div>
+                            <h3>Import from Google Sheets</h3>
+                            <p>Sync member answers and data directly from your Google Sheets account.</p>
+                            <button class="btn-action" id="importDataBtn">Import Data</button>
+                        </div>
+                        <div class="action-card">
+                            <div class="action-icon">🔗</div>
+                            <h3>Manage Answer Mappings</h3>
+                            <p>Review and refine existing answer groupings and scoring rules for questions.</p>
+                            <button class="btn-action" onclick="showPage('score')">Go to Mappings</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Score Question Page -->
+            <div class="page-content hidden" id="scorePage">
+                <div class="section-card">
+                    <h2>Question Setup</h2>
+                    <p class="section-description">Select an existing question or create a new one.</p>
+                    <div class="form-group">
+                        <select id="questionSelect" class="form-select">
+                            <option value="">-- Select a question --</option>
+                        </select>
+                        <button class="btn-secondary" id="createQuestionBtn">
+                            <span>➕</span> Create New Question
+                        </button>
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <h2>Raw Member Answers</h2>
+                    <p class="section-description">Enter or paste member answers (Name: Answer, one per line).</p>
+                    <textarea id="rawAnswersInput" class="form-textarea" rows="8" placeholder="Alice: A fluffy sheep&#10;Bob: A wooly lamb&#10;Charlie: A fluffy sheep"></textarea>
+                    <button class="btn-primary" id="parseAnswersBtn">
+                        <span>➡️</span> Parse Answers
+                    </button>
+                </div>
+
+                <div class="section-card">
+                    <h2>Answer Grouping & Scoring</h2>
+                    <p class="section-description">Group similar answers and assign points.</p>
+                    
+                    <div class="grouping-section">
+                        <h3>Unscored Answers</h3>
+                        <div id="unscoredAnswers" class="answers-list"></div>
+                    </div>
+
+                    <div class="grouping-section">
+                        <h3>Grouped & Scored Answers</h3>
+                        <div id="groupedAnswers" class="grouped-list"></div>
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <h2>Member Score Preview</h2>
+                    <p class="section-description">Points calculated per member based on current groupings.</p>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Member Name</th>
+                                    <th>Round Score</th>
+                                    <th>Total Score</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scorePreviewTable">
+                                <tr>
+                                    <td colspan="3" class="empty-state">No scores calculated yet</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn-primary" id="applyScoresBtn">Apply Scores</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results & Ranking Page -->
+            <div class="page-content hidden" id="resultsPage">
+                <div class="results-layout">
+                    <div class="questions-panel">
+                        <div class="panel-header">
+                            <h2>Game Questions</h2>
+                            <button class="icon-btn" title="Refresh">🔄</button>
+                        </div>
+                        <div class="search-box">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" class="search-input" placeholder="Search questions...">
+                        </div>
+                        <div class="questions-list" id="questionsList">
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="selectAll">
+                                <span>Select All</span>
+                            </label>
+                        </div>
+                        <div class="panel-actions">
+                            <button class="btn-primary" id="computeRankBtn">Compute Total & Rank</button>
+                            <button class="btn-secondary" id="exportCsvBtn">📥 Export CSV</button>
+                        </div>
+                    </div>
+
+                    <div class="results-panel">
+                        <div id="resultsContent" class="results-content">
+                            <div class="empty-results">
+                                <div class="empty-icon">👤</div>
+                                <p>Select one or more questions from the left panel to view scores or compute rankings.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Integrations Page -->
+            <div class="page-content hidden" id="integrationsPage">
+                <div class="section-card">
+                    <h2>Integrations</h2>
+                    <div class="integration-card">
+                        <div class="integration-content">
+                            <h3>Google Account Connection</h3>
+                            <p>Connect your Google account to import data from Google Sheets.</p>
+                            <div class="connection-status">
+                                <span class="status-indicator error" id="connectionStatus">✕ Not Connected</span>
+                                <span class="status-text" id="syncStatus">Never synced</span>
+                            </div>
+                        </div>
+                        <div class="integration-action">
+                            <button class="btn-primary" id="connectGoogleBtn">Connect Google Account</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Page -->
+            <div class="page-content hidden" id="settingsPage">
+                <div class="section-card">
+                    <h2>Settings</h2>
+                    <p class="section-description">Manage your application settings and preferences.</p>
+                    <div class="settings-section">
+                        <h3>Data Management</h3>
+                        <p>Clear all stored data and start fresh.</p>
+                        <button class="btn-danger" id="resetAllBtn" style="margin-top: 12px;">Reset All Data</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <div class="footer-content">
+                <span class="footer-brand">Made with <span class="vercel-logo">V</span></span>
+                <span class="footer-copyright">© 2025 Sheep Game Admin. All rights reserved.</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- File Upload Input (Hidden) -->
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display: none;">
+
+    <!-- SheetJS library for Excel support -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
