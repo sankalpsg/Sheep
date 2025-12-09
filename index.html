@@ -23,6 +23,10 @@
                     <span class="nav-icon">🏆</span>
                     <span class="nav-text">Results & Ranking</span>
                 </a>
+                <a href="#" class="nav-item" data-page="teams">
+                    <span class="nav-icon">👥</span>
+                    <span class="nav-text">Team Scores</span>
+                </a>
                 <a href="#" class="nav-item" data-page="integrations">
                     <span class="nav-icon">⚡</span>
                     <span class="nav-text">Integrations</span>
@@ -231,6 +235,37 @@
                 </div>
             </div>
 
+            <!-- Team Scores Page -->
+            <div class="page-content hidden" id="teamsPage">
+                <div class="section-card">
+                    <div class="section-header">
+                        <h2>Team Management</h2>
+                        <button class="btn-primary" id="addTeamBtn">+ Add Team</button>
+                    </div>
+                    <div class="team-assignment-section" style="margin-top: 24px;">
+                        <h3>Assign Members to Teams</h3>
+                        <div id="teamAssignmentContainer" class="team-assignment-grid"></div>
+                    </div>
+                </div>
+                <div class="section-card" style="margin-top: 24px;">
+                    <div class="section-header">
+                        <h2>Team Scores</h2>
+                        <div style="display: flex; gap: 12px;">
+                            <select id="teamQuestionsSelect" class="form-select" style="width: auto;">
+                                <option value="">Select Questions...</option>
+                            </select>
+                            <button class="btn-primary" id="computeTeamScoresBtn">Compute Team Scores</button>
+                        </div>
+                    </div>
+                    <div id="teamScoresContent" class="results-content">
+                        <div class="empty-results">
+                            <div class="empty-icon">👥</div>
+                            <p>Assign members to teams and select questions to view team scores.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Integrations Page -->
             <div class="page-content hidden" id="integrationsPage">
                 <div class="section-card">
@@ -276,6 +311,21 @@
 
     <!-- File Upload Input (Hidden) -->
     <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display: none;">
+
+    <!-- Combine Answers Modal -->
+    <div id="combineModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="closeModal">&times;</span>
+            <h2>Combine Similar Answers</h2>
+            <p>Select answers to combine into one:</p>
+            <div id="combineAnswersList" class="combine-list"></div>
+            <div class="modal-actions">
+                <input type="text" id="combinedAnswerName" placeholder="New combined answer name" class="form-select">
+                <button class="btn-primary" id="confirmCombineBtn">Combine</button>
+                <button class="btn-secondary" id="cancelCombineBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
 
     <!-- SheetJS library for Excel support -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
