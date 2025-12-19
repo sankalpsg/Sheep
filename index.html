@@ -220,7 +220,15 @@
                         </div>
                         <div class="panel-actions">
                             <button class="btn-primary" id="computeRankBtn">Compute Total & Rank</button>
+                            <button class="btn-success" id="saveResultsBtn" style="background: #48bb78;">💾 Save Results</button>
+                            <button class="btn-info" id="saveAsBtn" style="background: #4299e1;">💾 Save As...</button>
                             <button class="btn-secondary" id="exportCsvBtn">📥 Export CSV</button>
+                        </div>
+                        <div class="saved-projects-section" style="margin-top: 24px; padding-top: 24px; border-top: 1px solid #e2e8f0;">
+                            <h3 style="margin-bottom: 12px; font-size: 16px; color: #2d3748;">Saved Projects</h3>
+                            <div id="savedProjectsList" class="saved-projects-list">
+                                <p style="color: #718096; font-size: 14px; text-align: center; padding: 20px;">No saved projects yet</p>
+                            </div>
                         </div>
                     </div>
 
@@ -323,6 +331,27 @@
                 <input type="text" id="combinedAnswerName" placeholder="New combined answer name" class="form-select">
                 <button class="btn-primary" id="confirmCombineBtn">Combine</button>
                 <button class="btn-secondary" id="cancelCombineBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Save As Modal -->
+    <div id="saveAsModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>Save Project As</h2>
+                <button class="modal-close" id="closeSaveAsModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="projectNameInput">Project Name</label>
+                    <input type="text" id="projectNameInput" class="form-input" placeholder="e.g., Baby Shower Game - Round 1" maxlength="100">
+                    <small style="color: #718096; margin-top: 4px; display: block;">Give your project a memorable name</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" id="cancelSaveAsBtn">Cancel</button>
+                <button class="btn-primary" id="confirmSaveAsBtn">Save Project</button>
             </div>
         </div>
     </div>

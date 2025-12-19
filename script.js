@@ -8,6 +8,8 @@ let scoredQuestions = [];
 let groupedAnswers = {}; // {answerText: {members: [], points: number}}
 let unscoredAnswers = []; // Array of {member, answer}
 let teamAssignments = {}; // {memberName: teamName}
+let savedProjects = {}; // {projectId: {name, savedAt, data}}
+let currentProjectId = null; // ID of currently loaded project
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
@@ -975,18 +977,32 @@ function applyScores() {
     
     saveToStorage();
     updateDashboard();
-    alert('Scores applied successfully!');
+    
+    // Show detailed save confirmation
+    const questionNum = currentQuestionIndex + 1;
+    const memberCount = questionScores.length;
+    alert(`✅ Scores saved successfully!\n\nQuestion ${questionNum}: ${questionText}\nMembers scored: ${memberCount}\n\nResults have been saved to browser storage.`);
     showPage('dashboard');
 }
 
 // Results Page
 function setupResultsPage() {
     const computeBtn = document.getElementById('computeRankBtn');
+    const saveBtn = document.getElementById('saveResultsBtn');
+    const saveAsBtn = document.getElementById('saveAsBtn');
     const exportBtn = document.getElementById('exportCsvBtn');
     const selectAll = document.getElementById('selectAll');
     
     if (computeBtn) {
         computeBtn.addEventListener('click', computeTotalRank);
+    }
+    
+    if (saveBtn) {
+        saveBtn.addEventListener('click', saveResults);
+    }
+    
+    if (saveAsBtn) {
+        saveAsBtn.addEventListener('click', openSaveAsModal);
     }
     
     if (exportBtn) {
@@ -999,6 +1015,13 @@ function setupResultsPage() {
                 .forEach(cb => cb.checked = e.target.checked);
         });
     }
+    
+    // Setup Save As modal
+    setupSaveAsModal();
+    
+    // Load and display saved projects
+    loadSavedProjects();
+    updateSavedProjectsList();
 }
 
 function updateResultsPage() {
@@ -1163,6 +1186,91 @@ function renderResults(results, selectedQuestions) {
     `;
 }
 
+function saveResults() {
+    // Save to localStorage (already done automatically, but confirm)
+    saveToStorage();
+    
+    // Also export CSV and JSON backup
+    const selected = Array.from(document.querySelectorAll('#questionsList input[type="checkbox"]:checked:not(#selectAll)'))
+        .map(cb => parseInt(cb.value));
+    
+    if (selected.length === 0) {
+        // Save all scored questions if none selected
+        if (scoredQuestions.length === 0) {
+            alert('No results to save. Please score some questions first.');
+            return;
+        }
+        selected.push(...scoredQuestions.map((_, idx) => idx));
+    }
+    
+    // Get selected questions sorted by questionIndex
+    const selectedQuestions = selected
+        .map(index => scoredQuestions[index])
+        .sort((a, b) => a.questionIndex - b.questionIndex);
+    
+    // Build comprehensive results
+    const memberData = {};
+    
+    selectedQuestions.forEach((question) => {
+        const questionNum = question.questionIndex + 1;
+        const questionKey = `Q${questionNum}`;
+        
+        question.scores.forEach(score => {
+            if (!memberData[score.member]) {
+                memberData[score.member] = {
+                    questionScores: {},
+                    answers: {},
+                    total: 0
+                };
+            }
+            
+            memberData[score.member].questionScores[questionKey] = score.totalPoints;
+            
+            if (score.answers && score.answers.length > 0) {
+                memberData[score.member].answers[questionKey] = score.answers.map(a => a.answer).join(', ');
+            } else {
+                memberData[score.member].answers[questionKey] = 'N/A';
+            }
+            
+            memberData[score.member].total += score.totalPoints;
+        });
+    });
+    
+    const results = Object.entries(memberData)
+        .map(([member, data]) => ({
+            member,
+            questionScores: data.questionScores,
+            answers: data.answers,
+            total: data.total
+        }));
+    
+    const rankedResults = calculateRanks(results, 'total');
+    
+    // Save JSON backup
+    const jsonData = {
+        savedAt: new Date().toISOString(),
+        questions: selectedQuestions.map(q => ({
+            questionIndex: q.questionIndex,
+            questionText: q.questionText,
+            scores: q.scores
+        })),
+        results: rankedResults,
+        teamAssignments: teamAssignments
+    };
+    
+    const jsonBlob = new Blob([JSON.stringify(jsonData, null, 2)], { type: 'application/json' });
+    const jsonUrl = window.URL.createObjectURL(jsonBlob);
+    const jsonLink = document.createElement('a');
+    jsonLink.href = jsonUrl;
+    jsonLink.download = `sheep-game-results-${new Date().toISOString().split('T')[0]}.json`;
+    jsonLink.click();
+    
+    // Also export CSV
+    exportToCSV();
+    
+    alert('Results saved successfully!\n✓ Saved to browser storage\n✓ JSON backup downloaded\n✓ CSV export downloaded');
+}
+
 function exportToCSV() {
     const selected = Array.from(document.querySelectorAll('#questionsList input[type="checkbox"]:checked:not(#selectAll)'))
         .map(cb => parseInt(cb.value));
@@ -1211,8 +1319,9 @@ function exportToCSV() {
             questionScores: data.questionScores,
             answers: data.answers,
             total: data.total
-        }))
-        .sort((a, b) => b.total - a.total);
+        }));
+    
+    const rankedResults = calculateRanks(results, 'total');
     
     // Build CSV header
     let csv = 'Rank,Member Name,';
@@ -1223,7 +1332,7 @@ function exportToCSV() {
     csv += 'Total Score\n';
     
     // Build CSV rows (results already have ranks calculated)
-    results.forEach((result) => {
+    rankedResults.forEach((result) => {
         const rank = result.rank || 1;
         csv += `${rank},"${result.member}",`;
         selectedQuestions.forEach((q) => {
@@ -1239,7 +1348,8 @@ function exportToCSV() {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'sheep-game-results.csv';
+    const timestamp = new Date().toISOString().split('T')[0];
+    a.download = `sheep-game-results-${timestamp}.csv`;
     a.click();
 }
 
@@ -1292,6 +1402,8 @@ function saveToStorage() {
     localStorage.setItem('sheepGameScoredQuestions', JSON.stringify(scoredQuestions));
     localStorage.setItem('sheepGameTeamAssignments', JSON.stringify(teamAssignments));
     localStorage.setItem('sheepGameQuestionColumnMap', JSON.stringify(questionColumnMap));
+    localStorage.setItem('sheepGameSavedProjects', JSON.stringify(savedProjects));
+    localStorage.setItem('sheepGameCurrentProjectId', currentProjectId || '');
 }
 
 function loadFromStorage() {
@@ -1300,6 +1412,8 @@ function loadFromStorage() {
     const savedScoredQuestions = localStorage.getItem('sheepGameScoredQuestions');
     const savedTeamAssignments = localStorage.getItem('sheepGameTeamAssignments');
     const savedQuestionColumnMap = localStorage.getItem('sheepGameQuestionColumnMap');
+    const savedProjectsData = localStorage.getItem('sheepGameSavedProjects');
+    const savedCurrentProjectId = localStorage.getItem('sheepGameCurrentProjectId');
     
     if (savedQuestions) {
         questions = JSON.parse(savedQuestions);
@@ -1320,6 +1434,288 @@ function loadFromStorage() {
     
     if (savedQuestionColumnMap) {
         questionColumnMap = JSON.parse(savedQuestionColumnMap);
+    }
+    
+    if (savedProjectsData) {
+        savedProjects = JSON.parse(savedProjectsData);
+    }
+    
+    if (savedCurrentProjectId) {
+        currentProjectId = savedCurrentProjectId;
+    }
+}
+
+function loadSavedProjects() {
+    const saved = localStorage.getItem('sheepGameSavedProjects');
+    if (saved) {
+        savedProjects = JSON.parse(saved);
+    }
+}
+
+function saveProjectAs(projectName) {
+    if (!projectName || !projectName.trim()) {
+        alert('Please enter a project name');
+        return;
+    }
+    
+    const projectId = 'project_' + Date.now();
+    const projectData = {
+        name: projectName.trim(),
+        savedAt: new Date().toISOString(),
+        data: {
+            questions: [...questions],
+            rawData: [...rawData],
+            scoredQuestions: JSON.parse(JSON.stringify(scoredQuestions)), // Deep copy
+            teamAssignments: {...teamAssignments},
+            questionColumnMap: {...questionColumnMap}
+        }
+    };
+    
+    savedProjects[projectId] = projectData;
+    currentProjectId = projectId;
+    
+    saveToStorage();
+    updateSavedProjectsList();
+    
+    // Also export JSON and CSV
+    const selected = Array.from(document.querySelectorAll('#questionsList input[type="checkbox"]:checked:not(#selectAll)'))
+        .map(cb => parseInt(cb.value));
+    
+    if (selected.length === 0 && scoredQuestions.length > 0) {
+        selected.push(...scoredQuestions.map((_, idx) => idx));
+    }
+    
+    if (selected.length > 0) {
+        const selectedQuestions = selected
+            .map(index => scoredQuestions[index])
+            .sort((a, b) => a.questionIndex - b.questionIndex);
+        
+        // Export JSON
+        const memberData = {};
+        selectedQuestions.forEach((question) => {
+            const questionNum = question.questionIndex + 1;
+            const questionKey = `Q${questionNum}`;
+            
+            question.scores.forEach(score => {
+                if (!memberData[score.member]) {
+                    memberData[score.member] = {
+                        questionScores: {},
+                        answers: {},
+                        total: 0
+                    };
+                }
+                
+                memberData[score.member].questionScores[questionKey] = score.totalPoints;
+                
+                if (score.answers && score.answers.length > 0) {
+                    memberData[score.member].answers[questionKey] = score.answers.map(a => a.answer).join(', ');
+                } else {
+                    memberData[score.member].answers[questionKey] = 'N/A';
+                }
+                
+                memberData[score.member].total += score.totalPoints;
+            });
+        });
+        
+        const results = Object.entries(memberData)
+            .map(([member, data]) => ({
+                member,
+                questionScores: data.questionScores,
+                answers: data.answers,
+                total: data.total
+            }));
+        
+        const rankedResults = calculateRanks(results, 'total');
+        
+        const jsonData = {
+            projectName: projectName.trim(),
+            savedAt: projectData.savedAt,
+            questions: selectedQuestions.map(q => ({
+                questionIndex: q.questionIndex,
+                questionText: q.questionText,
+                scores: q.scores
+            })),
+            results: rankedResults,
+            teamAssignments: teamAssignments
+        };
+        
+        const jsonBlob = new Blob([JSON.stringify(jsonData, null, 2)], { type: 'application/json' });
+        const jsonUrl = window.URL.createObjectURL(jsonBlob);
+        const jsonLink = document.createElement('a');
+        jsonLink.href = jsonUrl;
+        jsonLink.download = `${projectName.trim().replace(/[^a-z0-9]/gi, '_')}-${new Date().toISOString().split('T')[0]}.json`;
+        jsonLink.click();
+        
+        // Export CSV
+        exportToCSV();
+    }
+    
+    alert(`✅ Project "${projectName.trim()}" saved successfully!`);
+    closeSaveAsModal();
+}
+
+function loadProject(projectId) {
+    const project = savedProjects[projectId];
+    if (!project) {
+        alert('Project not found');
+        return;
+    }
+    
+    if (confirm(`Load project "${project.name}"? This will replace your current data.`)) {
+        questions = [...project.data.questions];
+        rawData = [...project.data.rawData];
+        scoredQuestions = JSON.parse(JSON.stringify(project.data.scoredQuestions));
+        teamAssignments = {...project.data.teamAssignments};
+        questionColumnMap = {...project.data.questionColumnMap};
+        currentProjectId = projectId;
+        
+        saveToStorage();
+        populateQuestionSelector();
+        updateDashboard();
+        updateResultsPage();
+        updateTeamAssignmentUI();
+        
+        alert(`✅ Project "${project.name}" loaded successfully!`);
+        showPage('dashboard');
+    }
+}
+
+function deleteProject(projectId) {
+    const project = savedProjects[projectId];
+    if (!project) {
+        return;
+    }
+    
+    if (confirm(`Delete project "${project.name}"? This action cannot be undone.`)) {
+        delete savedProjects[projectId];
+        if (currentProjectId === projectId) {
+            currentProjectId = null;
+        }
+        saveToStorage();
+        updateSavedProjectsList();
+    }
+}
+
+function updateSavedProjectsList() {
+    const container = document.getElementById('savedProjectsList');
+    if (!container) return;
+    
+    const projectIds = Object.keys(savedProjects).sort((a, b) => {
+        return new Date(savedProjects[b].savedAt) - new Date(savedProjects[a].savedAt);
+    });
+    
+    if (projectIds.length === 0) {
+        container.innerHTML = '<p style="color: #718096; font-size: 14px; text-align: center; padding: 20px;">No saved projects yet</p>';
+        return;
+    }
+    
+    container.innerHTML = projectIds.map(projectId => {
+        const project = savedProjects[projectId];
+        const savedDate = new Date(project.savedAt);
+        const dateStr = savedDate.toLocaleDateString() + ' ' + savedDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        const isCurrent = currentProjectId === projectId;
+        
+        return `
+            <div class="saved-project-item ${isCurrent ? 'current-project' : ''}" data-project-id="${projectId}">
+                <div class="saved-project-content" style="flex: 1; cursor: pointer;">
+                    <div style="font-weight: 600; color: #2d3748; margin-bottom: 4px;">${project.name} ${isCurrent ? '<span style="color: #48bb78; font-size: 12px;">(Current)</span>' : ''}</div>
+                    <div style="font-size: 12px; color: #718096;">Saved: ${dateStr}</div>
+                </div>
+                <div class="saved-project-actions" style="display: flex; gap: 8px;">
+                    <button class="btn-load-project" data-project-id="${projectId}" title="Load Project" style="padding: 6px 12px; font-size: 12px; background: #4299e1; color: white; border: none; border-radius: 4px; cursor: pointer;">📂 Load</button>
+                    <button class="btn-delete-project" data-project-id="${projectId}" title="Delete Project" style="padding: 6px 12px; font-size: 12px; background: #f56565; color: white; border: none; border-radius: 4px; cursor: pointer;">🗑️</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+    
+    // Add event listeners
+    container.querySelectorAll('.btn-load-project').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const projectId = btn.getAttribute('data-project-id');
+            loadProject(projectId);
+        });
+    });
+    
+    container.querySelectorAll('.btn-delete-project').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const projectId = btn.getAttribute('data-project-id');
+            deleteProject(projectId);
+        });
+    });
+}
+
+function openSaveAsModal() {
+    const modal = document.getElementById('saveAsModal');
+    const input = document.getElementById('projectNameInput');
+    if (modal && input) {
+        modal.classList.remove('hidden');
+        input.value = '';
+        input.focus();
+        
+        // Generate default name based on current date/time
+        const now = new Date();
+        const defaultName = `Sheep Game - ${now.toLocaleDateString()} ${now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+        input.value = defaultName;
+        input.select();
+    }
+}
+
+function closeSaveAsModal() {
+    const modal = document.getElementById('saveAsModal');
+    if (modal) {
+        modal.classList.add('hidden');
+    }
+}
+
+function setupSaveAsModal() {
+    const modal = document.getElementById('saveAsModal');
+    const closeBtn = document.getElementById('closeSaveAsModal');
+    const cancelBtn = document.getElementById('cancelSaveAsBtn');
+    const confirmBtn = document.getElementById('confirmSaveAsBtn');
+    const input = document.getElementById('projectNameInput');
+    
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeSaveAsModal);
+    }
+    
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', closeSaveAsModal);
+    }
+    
+    if (confirmBtn) {
+        confirmBtn.addEventListener('click', () => {
+            const projectName = input ? input.value.trim() : '';
+            if (projectName) {
+                saveProjectAs(projectName);
+            } else {
+                alert('Please enter a project name');
+            }
+        });
+    }
+    
+    if (input) {
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const projectName = input.value.trim();
+                if (projectName) {
+                    saveProjectAs(projectName);
+                } else {
+                    alert('Please enter a project name');
+                }
+            }
+        });
+    }
+    
+    // Close modal when clicking outside
+    if (modal) {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeSaveAsModal();
+            }
+        });
     }
 }
 
